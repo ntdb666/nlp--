@@ -62,8 +62,8 @@ def find_optimal_topics(dictionary, corpus, texts,
             num_topics=k,
             random_state=RANDOM_SEED,
             chunksize=1000,
-            passes=3,
-            iterations=30,
+            passes=2,           # 搜索阶段减少passes加速
+            iterations=20,      # 搜索阶段减少iterations加速
             alpha='auto',
             eta='auto'
         )
@@ -215,7 +215,7 @@ def main():
     print("  寻找最优主题数...")
     best_k_pos, pos_scores = find_optimal_topics(
         pos_data['dictionary'], pos_data['corpus'], pos_texts,
-        topic_range=range(3, 7)  # 进一步减少搜索范围
+        topic_range=range(3, 6)  # 缩减搜索范围加速
     )
     plot_coherence_scores(
         pos_scores, '正面评价 - LDA一致性得分',
@@ -242,7 +242,7 @@ def main():
     print("  寻找最优主题数...")
     best_k_neg, neg_scores = find_optimal_topics(
         neg_data['dictionary'], neg_data['corpus'], neg_texts,
-        topic_range=range(3, 7)  # 进一步减少搜索范围
+        topic_range=range(3, 6)  # 缩减搜索范围加速
     )
     plot_coherence_scores(
         neg_scores, '负面评价 - LDA一致性得分',
@@ -270,7 +270,7 @@ def main():
     print("  寻找最优主题数...")
     best_k_zh, zh_scores = find_optimal_topics(
         zh_data['dictionary'], zh_data['corpus'], zh_texts,
-        topic_range=range(3, 7), sample_size=2000  # 进一步减少样本量
+        topic_range=range(3, 6), sample_size=2000  # 缩减搜索范围加速
     )
     plot_coherence_scores(
         zh_scores, '知乎择偶观 - LDA一致性得分',

@@ -36,20 +36,42 @@ as it its he she they we you me my your his our their
 just also only even still already yet ever never
 """.split())
 
+# ============================================================
+# 微博词云无意义词（高频但无实际含义）
+# ============================================================
+_WEIBO_STOPWORDS = set("""
+回复 转发 回来 回家 开始 继续 发现 觉得 真的 知道 感觉
+我们 你们 大家 各位 老师 朋友 小编
+这么 还是 就是 这样 不是 那么 只是 可是 真是
+今天 昨天 明天 时候 时间 小时 最后 终于 一直
+看到 看看 祝贺 亲爱 欢迎 美好 完美 幸福
+赶紧 马上 每天 每次 周末
+中国 北京 上海 微博 世界 公司 地方 工作
+结果 各种 估计 两个 我家 地点 准备
+喜欢 希望 祝 真是 不能 开心 快乐
+哈哈哈 小哈哈 童鞋 有点 只有 这种 是不是
+为了 其实 人家 这些 还是 以为 一下
+""".split())
+
 # 标点符号
 PUNCTUATION = set('，。！？、；：""''【】（）——…～·《》〈〉「」『』〖〗〔〕【】{}[]()')
 # 单字符
 SINGLE_CHARS = set('吗呢吧啊呀哦嗯哈嘿哎唉哇哟呐嘛啦哈呵嘻呜哼呃噗唔')
 
 
-def get_stopwords(stopwords_path: str = None) -> set:
+def get_stopwords(stopwords_path: str = None, add_weibo_stopwords: bool = False) -> set:
     """
     加载停用词表
     - 如果提供文件路径，从文件加载（一行一个词）
     - 否则使用内置停用词表
+    - add_weibo_stopwords: 是否添加微博专用停用词
     返回: 停用词集合
     """
     stopwords = set(_BUILTIN_STOPWORDS)
+
+    # 添加微博专用停用词
+    if add_weibo_stopwords:
+        stopwords.update(_WEIBO_STOPWORDS)
 
     if stopwords_path and os.path.exists(stopwords_path):
         with open(stopwords_path, 'r', encoding='utf-8') as f:
@@ -156,13 +178,26 @@ def tokenize_text(text: str, stopwords: set, min_len: int = 2) -> list:
     return tokens
 
 
+def _tokenize_single(args):
+    """单条文本分词（用于并行处理）"""
+    text, stopwords, min_len = args
+    return tokenize_text(text, stopwords, min_len=min_len)
+
+
 def tokenize_corpus(texts: list, stopwords: set, min_len: int = 2) -> list:
     """
-    对文本列表进行批量分词
+    对文本列表进行批量分词（并行加速）
     返回: 分词结果列表（每个元素是一个token列表）
     """
-    results = []
-    for text in texts:
-        tokens = tokenize_text(text, stopwords, min_len=min_len)
-        results.append(tokens)
+    from joblib import Parallel, delayed
+
+    # 小数据集直接串行
+    if len(texts) < 1000:
+        return [tokenize_text(t, stopwords, min_len=min_len) for t in texts]
+
+    # 并行分词
+    args_list = [(t, stopwords, min_len) for t in texts]
+    results = Parallel(n_jobs=-1, verbose=0)(
+        delayed(_tokenize_single)(args) for args in args_list
+    )
     return results

@@ -1,8 +1,12 @@
 # -*- coding: utf-8 -*-
 """
 数据加载模块：加载微博CSV和知乎SQL数据
+- 微博：直接读CSV
+- 知乎：SQL dump → SQLite缓存 → 查询（避免逐字符解析）
 """
 import re
+import os
+import sqlite3
 import pandas as pd
 
 
@@ -31,18 +35,31 @@ def load_weibo_data(csv_path: str) -> pd.DataFrame:
     return df
 
 
-def load_zhihu_data(sql_paths: list) -> pd.DataFrame:
+def load_zhihu_data(sql_paths: list, db_path: str = None) -> pd.DataFrame:
     """
-    从SQL dump文件解析知乎数据（不依赖MySQL）
+    从SQL dump文件加载知乎数据，使用SQLite缓存加速
 
-    解析策略：
-    1. 逐行读取SQL文件
-    2. 找到 INSERT INTO `answers` VALUES 开头的行
-    3. 提取VALUES后面的内容
-    4. 用 '),(' 分割每条记录
-    5. 解析前7个字段（不含逗号），第8个字段(content)取到最后一个引号
+    首次运行：解析SQL dump → 写入SQLite
+    后续运行：直接从SQLite查询（毫秒级）
     """
-    print(f"[DataLoader] 加载知乎数据: {sql_paths}")
+    # 默认db路径
+    if db_path is None:
+        project_root = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
+        cache_dir = os.path.join(project_root, 'output', 'cache')
+        os.makedirs(cache_dir, exist_ok=True)
+        db_path = os.path.join(cache_dir, 'zhihu.db')
+
+    # 检查SQLite缓存是否存在
+    if os.path.exists(db_path):
+        print(f"[DataLoader] 从SQLite缓存加载: {db_path}")
+        conn = sqlite3.connect(db_path)
+        df = pd.read_sql_query("SELECT * FROM answers", conn)
+        conn.close()
+        print(f"  加载完成: {len(df)} 条数据, 性别分布: {dict(df['gender'].value_counts())}")
+        return df
+
+    # 首次运行：解析SQL dump → 写入SQLite
+    print(f"[DataLoader] 首次运行，解析SQL dump → SQLite: {db_path}")
     records = []
 
     for sql_path in sql_paths:
@@ -53,16 +70,12 @@ def load_zhihu_data(sql_paths: list) -> pd.DataFrame:
                 if not line.startswith('INSERT INTO `answers` VALUES'):
                     continue
 
-                # 提取 VALUES 后面的部分
                 values_start = line.find('VALUES') + len('VALUES')
                 values_str = line[values_start:].strip().rstrip(';')
 
-                # 用 '),(' 分割记录
-                # 第一个记录以 ( 开头，最后一个以 ) 结尾
                 parts = values_str.split('),(')
 
                 for i, part in enumerate(parts):
-                    # 去掉首尾的括号
                     if i == 0:
                         part = part.lstrip('(')
                     if i == len(parts) - 1:
@@ -76,6 +89,12 @@ def load_zhihu_data(sql_paths: list) -> pd.DataFrame:
 
     df = pd.DataFrame(records, columns=['id', 'token', 'gender', 'busines',
                                          'location', 'school', 'major', 'content'])
+
+    # 写入SQLite
+    conn = sqlite3.connect(db_path)
+    df.to_sql('answers', conn, if_exists='replace', index=False)
+    conn.close()
+    print(f"  已缓存到SQLite: {db_path}")
     print(f"  加载完成: {len(df)} 条数据, 性别分布: {dict(df['gender'].value_counts())}")
     return df
 

@@ -35,7 +35,7 @@ def find_optimal_k(X_sparse, k_range=None):
     返回: (optimal_k, results_dict)
     """
     if k_range is None:
-        k_range = range(2, 13)
+        k_range = range(2, 9)  # 缩减搜索范围加速
 
     inertias = []
     silhouettes = []
@@ -45,7 +45,7 @@ def find_optimal_k(X_sparse, k_range=None):
     for k in k_values:
         kmeans = KMeans(
             n_clusters=k, random_state=RANDOM_SEED,
-            n_init=10, max_iter=300
+            n_init=5, max_iter=200  # 搜索阶段减少迭代加速
         )
         labels = kmeans.fit_predict(X_sparse)
         inertias.append(kmeans.inertia_)
@@ -200,7 +200,7 @@ def plot_tsne(X_sparse, labels, title: str, output_path: str,
 
     # t-SNE降到2维
     tsne = TSNE(n_components=2, perplexity=perplexity, random_state=RANDOM_SEED,
-                n_iter=1000, learning_rate='auto', init='pca')
+                max_iter=1000, learning_rate='auto', init='pca')
     X_2d = tsne.fit_transform(X_50d)
 
     # 绘图
@@ -284,7 +284,7 @@ def main():
     # 肘部法则 + 轮廓系数
     # ============================================================
     print("\n--- 寻找最优K ---")
-    optimal_k, k_results = find_optimal_k(X, k_range=range(2, 13))
+    optimal_k, k_results = find_optimal_k(X, k_range=range(2, 9))
     plot_elbow_silhouette(
         k_results,
         os.path.join(FIGURES_DIR, 'elbow_silhouette.png'),

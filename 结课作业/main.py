@@ -17,7 +17,7 @@ import os
 # 确保code目录在路径中
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'code'))
 
-from utils.config import ensure_dirs, set_seed, RANDOM_SEED
+from utils.config import ensure_dirs, set_seed, RANDOM_SEED, CACHE_DIR, MODELS_DIR, FIGURES_DIR
 
 # ============================================================
 # 步骤定义
@@ -31,6 +31,23 @@ STEPS = {
     6: ('聚类分析', '06_clustering'),
     7: ('模型优化', '07_model_optimization'),
     8: ('结果可视化', '08_visualization'),
+}
+
+# 每个步骤的输出缓存文件（用于判断是否跳过）
+STEP_CACHE_FILES = {
+    1: [os.path.join(CACHE_DIR, 'weibo_preprocessed.pkl'),
+        os.path.join(CACHE_DIR, 'zhihu_preprocessed.pkl')],
+    2: [os.path.join(FIGURES_DIR, 'wordcloud_weibo_pos.png'),
+        os.path.join(FIGURES_DIR, 'wordcloud_weibo_neg.png')],
+    3: [os.path.join(CACHE_DIR, 'weibo_tfidf_sklearn.pkl'),
+        os.path.join(CACHE_DIR, 'zhihu_tfidf_sklearn.pkl')],
+    4: [os.path.join(MODELS_DIR, 'lda_weibo_pos.joblib'),
+        os.path.join(MODELS_DIR, 'lda_zhihu.joblib')],
+    5: [os.path.join(MODELS_DIR, 'nb_model.joblib'),
+        os.path.join(MODELS_DIR, 'svm_model.joblib')],
+    6: [os.path.join(MODELS_DIR, 'kmeans_model.joblib')],
+    7: [os.path.join(MODELS_DIR, 'nb_model_optimized.joblib')],
+    8: [os.path.join(FIGURES_DIR, 'final_summary.png')],
 }
 
 
@@ -63,6 +80,14 @@ def run_pipeline(steps: list = None, skip: list = None):
             continue
 
         step_name, module_name = STEPS[step_num]
+
+        # 检查缓存：如果输出文件已存在则跳过
+        cache_files = STEP_CACHE_FILES.get(step_num, [])
+        if cache_files and all(os.path.exists(f) for f in cache_files):
+            print(f"\n  [跳过] [{step_num}/8] {step_name} - 缓存已存在")
+            results[step_num] = {'status': '跳过(缓存)', 'time': 0}
+            continue
+
         print(f"\n{'=' * 70}")
         print(f"  [{step_num}/8] {step_name}")
         print(f"{'=' * 70}")

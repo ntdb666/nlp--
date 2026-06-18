@@ -238,11 +238,15 @@ def main():
 
     # 4. 聚类汇总
     print("\n--- 聚类结果汇总 ---")
-    cluster_results = pickle.load(open(os.path.join(CACHE_DIR, 'clustering_results.pkl'), 'rb'))
-    plot_clustering_summary(
-        cluster_results,
-        os.path.join(FIGURES_DIR, 'clustering_summary.png')
-    )
+    cluster_path = os.path.join(CACHE_DIR, 'clustering_results.pkl')
+    if os.path.exists(cluster_path):
+        cluster_results = pickle.load(open(cluster_path, 'rb'))
+        plot_clustering_summary(
+            cluster_results,
+            os.path.join(FIGURES_DIR, 'clustering_summary.png')
+        )
+    else:
+        print("  [跳过] clustering_results.pkl 不存在，请先运行步骤6")
 
     # 统计生成的图片
     figures = [f for f in os.listdir(FIGURES_DIR) if f.endswith('.png')]
